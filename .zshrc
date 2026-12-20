@@ -26,6 +26,8 @@ alias gw="git switch"
 alias lg="lazygit"
 alias tx='tmux attach || tmux new'
 alias tn='tmux new -s'
+# Let prefix+t from Herdr hop to tmux after detach (see ~/.local/bin/herdr-attach).
+herdr() { "$HOME/.local/bin/herdr-attach" "$@"; }
 alias mb='musicbox'
 
 # customize filetype colors using LS_COLORS

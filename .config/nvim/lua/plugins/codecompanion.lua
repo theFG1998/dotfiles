@@ -37,6 +37,7 @@ return {
 								},
 							},
 							defaults = {
+								auth_method = "grok.com",
 								mcpServers = {},
 								timeout = 20000,
 								model = "grok-4.6",
@@ -53,10 +54,6 @@ return {
 							},
 							handlers = {
 								setup = function(self)
-									return true
-								end,
-								-- Grok CLI owns OAuth (subscription). Pre-auth with `grok login`.
-								auth = function(self)
 									return true
 								end,
 								form_messages = function(self, messages, capabilities)

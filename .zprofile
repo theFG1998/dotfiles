@@ -1,3 +1,7 @@
+# The following lines were added by Docker Desktop to add commands to your PATH.
+export PATH="$PATH:/Users/fgui/.docker/bin"
+# End of Docker Desktop section.
+
   # NNN
   export PAGER="less -Ri"
   export NNN_BMS="w:$HOME/Work;l:$HOME/Learn;c:$HOME/.config;b:$HOME/.config/nnn/bookmarks"

@@ -1,7 +1,70 @@
 #!/usr/bin/env sh
 
-yabai -m signal --add event=dock_did_restart action="sudo yabai --load-sa"
-sudo yabai --load-sa
+# Full-screen apps are also Spaces, but aren't desktops for our app rules.
+desktop_indices() {
+  yabai -m query --spaces | jq -er '
+    map(select(."is-native-fullscreen" == false)) | sort_by(.index) | map(.index) | join(" ")
+  '
+}
+
+bind_desktop() {
+  [ -n "$1" ] || return 0
+  # Follow new windows, but don't switch desktops for every existing window.
+  yabai -m space "$1" --label "$2" &&
+    yabai -m rule --add label="desktop-$2" app="$3" space="^$2" &&
+    yabai -m rule --apply app="$3" role='^AXWindow$' subrole='^AXStandardWindow$' space="$2"
+}
+
+bind_desktops() {
+  focused=$(yabai -m query --windows --window 2>/dev/null | jq -r '.id // empty')
+  bind_desktop "$1" web   "^(Safari|Firefox|Microsoft Edge|Helium)$"
+  bind_desktop "$2" dev   "^(Alacritty|kitty|iTerm2|Terminal)$"
+  bind_desktop "$3" chat  "^(Kimi|Kimi Code|ChatGPT)$"
+  bind_desktop "$4" trade "^同花顺$"
+  if [ -n "$focused" ] && yabai -m query --windows --window "$focused" 2>/dev/null |
+      jq -e '."has-focus" == false and (."is-minimized" or ."is-hidden" or ."is-native-fullscreen" | not)' >/dev/null; then
+    yabai -m window --focus "$focused"
+  fi
+}
+
+# Coalesce notifications from the same Mission Control session. Closing a
+# desktop invalidates its rule's Space ID, even if its index is reused.
+sync_desktops() {
+  exec 9<"$HOME/.yabairc"
+  /usr/bin/lockf -s -t 0 9 || return 0
+  if [ "${1:-}" = "--repair-spaces" ]; then
+    sleep 0.4
+    if yabai -m query --spaces | jq -e '
+      ["web", "dev", "chat", "trade"] - [.[] | select(."is-native-fullscreen" == false) | .label] | length == 0
+    ' >/dev/null; then
+      return 0
+    fi
+  fi
+
+  indices=$(desktop_indices) || exit 1
+  set -- $indices
+  for attempt in 1 2 3; do
+    [ "$#" -lt 4 ] || break
+    before=$#
+    yabai -m space --create || break
+    sleep 0.3
+    indices=$(desktop_indices) || break
+    set -- $indices
+    [ "$#" -gt "$before" ] || break
+  done
+  if [ "$#" -lt 4 ]; then
+    printf 'yabairc: %s/4 desktops available. Will retry after Mission Control exits.\n' "$#" >&2
+  fi
+  bind_desktops "$@"
+}
+
+case "${1:-}" in
+  --sync-spaces|--repair-spaces) sync_desktops "$1"; exit $? ;;
+esac
+
+# The scripting addition is optional for desktop creation on macOS 27.
+yabai -m signal --add event=dock_did_restart action="sudo -n yabai --load-sa"
+sudo -n yabai --load-sa
 
 # Layout
 yabai -m config layout bsp
@@ -20,25 +83,7 @@ yabai -m rule --add app="Finder" manage=off
 yabai -m rule --add app="WeChat" manage=off sticky=on
 yabai -m rule --add app="0dcloud" manage=off
 
-# ==================================================
-# Spaces: ensure 4 exist, then label them
-#   1 web | 2 dev | 3 chat | 4 trade
-# ==================================================
-
-while [ "$(yabai -m query --spaces | jq 'length')" -lt 4 ]; do
-  yabai -m space --create
+for event in space_destroyed space_created mission_control_exit; do
+  yabai -m signal --add label="repair-$event" event="$event" action='sh "$HOME/.yabairc" --repair-spaces'
 done
-
-yabai -m space 1 --label web
-yabai -m space 2 --label dev
-yabai -m space 3 --label chat
-yabai -m space 4 --label trade
-
-# ==================================================
-# App -> space rules
-# ==================================================
-
-yabai -m rule --add app="^(Safari|Firefox|Microsoft Edge|Helium)$" space=^web
-yabai -m rule --add app="^(Alacritty|kitty|iTerm2|Terminal)$" space=^dev
-yabai -m rule --add app="^(Kimi|ChatGPT)$" space=^chat
-yabai -m rule --add app="^同花顺$" space=^trade
+sync_desktops

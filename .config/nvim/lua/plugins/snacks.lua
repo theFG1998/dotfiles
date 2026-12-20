@@ -81,11 +81,37 @@ return {
         sources = {
           diagnostics = diagnostic_picker,
           diagnostics_buffer = diagnostic_picker,
+          buffers = {
+            filter = {
+              filter = function(item)
+                if not item.buf then
+                  return true
+                end
+                return not require("stdlib_guard").is_protected(item.buf)
+              end,
+            },
+          },
         },
       },
       quickfile = { enabled = true },
       scope = { enabled = true },
-      scroll = { enabled = true },
+      scroll = {
+        enabled = true,
+        filter = function(buf)
+          if vim.g.snacks_scroll == false or vim.b[buf].snacks_scroll == false then
+            return false
+          end
+          if not vim.api.nvim_buf_is_valid(buf) then
+            return false
+          end
+          local bo = vim.bo[buf]
+          if bo.buftype == "terminal" then
+            return false
+          end
+          local ft = bo.filetype
+          return ft ~= "markdown" and ft ~= "codecompanion" and ft ~= "codecompanion_input"
+        end,
+      },
       statuscolumn = { enabled = true },
       words = { enabled = true },
       styles = {

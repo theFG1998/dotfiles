@@ -42,16 +42,20 @@ function CompileAndRun()
 
 	if ft == "javascript" then
 		cmd = { "node", file }
+	elseif ft == "html" then
+		cmd = { "open", file }
 	elseif ft == "typescript" then
 		cmd = { "ts-node", file }
 	elseif ft == "lua" then
 		cmd = { "lua", file }
+	elseif ft == "c" then
+		cmd = string.format('clang -std=c17 "%s" -o "%s" && "%s"', file, file_no_ext, file_no_ext)
 	elseif ft == "cpp" then
 		cmd = string.format('clang++ -std=c++20 "%s" -o "%s" && "%s"', file, file_no_ext, file_no_ext)
 	elseif ft == "python" then
 		cmd = { "python3", file }
 	elseif ft == "go" then
-		cmd = string.format('go run .')
+		cmd = string.format("go run .")
 	else
 		vim.notify("No run command for filetype: " .. ft, vim.log.levels.WARN)
 		return

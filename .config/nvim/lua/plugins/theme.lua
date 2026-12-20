@@ -11,6 +11,7 @@ return {
 				groups = {
 					all = {
 						NormalFloat = { fg = "fg1", bg = transparent and "NONE" or "bg0" },
+						SnacksPickerDir = { link = "Comment" },
 					},
 				},
 			})
